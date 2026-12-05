@@ -85,7 +85,7 @@ def profile_popup():
 
 if st.session_state.show_how: how_popup()
 if st.session_state.show_info: info_popup()
-#if st.session_state.show_profile: profile_popup()
+if st.session_state.show_profile: profile_popup()
 
 if st.button(t["how"]): st.session_state.show_how = True
 if st.button(t["info"]): st.session_state.show_info = True
@@ -131,5 +131,9 @@ if st.session_state.danger >= 60:
         st.rerun()
 
 st.write("---")
-st.link_button("Share to Friend on WhatsApp", "https://wa.me/?text=Try%20my%20Pothole%20Reporter%20App")
-st.write("Click button, select friend, click Send")
+if st.button("Create App - Share to Friend"):
+    app_link = "https://pothole-reporter.streamlit.app"
+    msg = f"Try my Pothole Reporter App: {app_link}"
+    link = f"https://wa.me/?text={msg}"
+    st.markdown(f"[Send to Friend on WhatsApp]({link})")
+    st.write("Click link, select friend, click Send")
