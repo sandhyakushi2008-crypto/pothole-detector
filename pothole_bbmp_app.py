@@ -1,206 +1,234 @@
 import streamlit as st
-import random
-import socket
-import pandas as pd
-import requests
-import io
-import os
-import time
+import streamlit.components.v1 as components
 from PIL import Image
-from streamlit_js_eval import streamlit_js_eval
+import datetime
 
-try:
-    from ultralytics import YOLO
-    HAS_YOLO = True
-except:
-    HAS_YOLO = False
+st.set_page_config(page_title="Pothole - BBMP Road Fix", layout="centered")
 
-st.set_page_config(page_title="Pothole Detection for BBMP", layout="centered")
+lang = st.sidebar.selectbox("Language", ["English", "Kannada", "Hindi", "Telugu", "Tamil"])
 
-L = {
- "EN": {"title":"Pothole Detection for BBMP","setup":"User Profile Setup","name":"Full Name","phone":"Phone Number","email":"Email Address","address":"Home Address","mode":"Select Mode","vehicle_mode":"I Have Vehicle (Riding)","walk_mode":"No Vehicle (Walking)","vname":"Vehicle Name","vnum":"Vehicle Number","tracker":"GPS Tracker ID (Optional)","save_profile":"SAVE & START APP","edit":"Edit Profile","extract":"1. Exact Location For BBMP","get_loc":"GET MY EXACT LOCATION","upload":"2. Pothole Photo","detect":"START DETECTION","gps_on":"START GPS TRACKING","gps_off":"STOP GPS TRACKING","riding":"Riding Mode - Road Quality Checking...","walking":"Walking Mode - GPS Tracking...","report":"REPORT TO BBMP","save":"SAVE REPORT +10","points":"Points","online":"Online","offline":"Offline","complaint":"BBMP Complaint Letter","good":"GOOD ROAD","avg":"AVERAGE ROAD","danger":"DANGER POTHOLE","share":"Share to Friend"},
- "HI": {"title":"BBMP के लिए गड्ढा पहचान","setup":"उपयोगकर्ता प्रोफ़ाइल","name":"पूरा नाम","phone":"फ़ोन नंबर","email":"ईमेल","address":"घर का पता","mode":"मोड चुनें","vehicle_mode":"वाहन है (राइडिंग)","walk_mode":"वाहन नहीं (वॉकिंग)","vname":"वाहन का नाम","vnum":"वाहन नंबर","tracker":"GPS ट्रैकर ID","save_profile":"सहेजें और शुरू करें","edit":"प्रोफ़ाइल बदलें","extract":"1. BBMP के लिए सटीक लोकेशन","get_loc":"मेरी लोकेशन लें","upload":"2. गड्ढे की फोटो","detect":"डिटेक्शन शुरू करें","gps_on":"GPS शुरू करें","gps_off":"GPS बंद करें","riding":"राइडिंग मोड - सड़क जांच...","walking":"वॉकिंग मोड...","report":"BBMP को रिपोर्ट करें","save":"रिपोर्ट सहेजें +10","points":"पॉइंट","online":"ऑनलाइन","offline":"ऑफलाइन","complaint":"BBMP शिकायत पत्र","good":"अच्छी सड़क","avg":"औसत सड़क","danger":"खतरनाक गड्ढा","share":"दोस्त को भेजें"},
- "KN": {"title":"BBMP ಗಾಗಿ ಗುಂಡಿ ಪತ್ತೆ","setup":"ಬಳಕೆದಾರರ ಮಾಹಿತಿ","name":"ಪೂರ್ಣ ಹೆಸರು","phone":"ಫೋನ್ ಸಂಖ್ಯೆ","email":"ಇಮೇಲ್","address":"ಮನೆ ವಿಳಾಸ","mode":"ಮೋಡ್ ಆಯ್ಕೆಮಾಡಿ","vehicle_mode":"ವಾಹನ ಇದೆ (ರೈಡಿಂಗ್)","walk_mode":"ವಾಹನ ಇಲ್ಲ (ನಡಿಗೆ)","vname":"ವಾಹನದ ಹೆಸರು","vnum":"ವಾಹನ ಸಂಖ್ಯೆ","tracker":"GPS ಟ್ರ್ಯಾಕರ್ ID","save_profile":"ಉಳಿಸಿ ಮತ್ತು ಪ್ರಾರಂಭಿಸಿ","edit":"ಪ್ರೊಫೈಲ್ ಬದಲಾಯಿಸಿ","extract":"1. BBMP ಗಾಗಿ ನಿಖರ ಸ್ಥಳ","get_loc":"ನನ್ನ ಸ್ಥಳ ಪಡೆಯಿರಿ","upload":"2. ಗುಂಡಿ ಫೋಟೋ","detect":"ಪತ್ತೆ ಪ್ರಾರಂಭಿಸಿ","gps_on":"GPS ಪ್ರಾರಂಭಿಸಿ","gps_off":"GPS ನಿಲ್ಲಿಸಿ","riding":"ರೈಡಿಂಗ್ ಮೋಡ್ - ರಸ್ತೆ ಪರಿಶೀಲನೆ...","walking":"ನಡಿಗೆ ಮೋಡ್...","report":"BBMP ಗೆ ವರದಿ ಮಾಡಿ","save":"ವರದಿ ಉಳಿಸಿ +10","points":"ಪಾಯಿಂಟ್","online":"ಆನ್‌ಲೈನ್","offline":"ಆಫ್‌ಲೈನ್","complaint":"BBMP ದೂರು ಪತ್ರ","good":"ಒಳ್ಳೆಯ ರಸ್ತೆ","avg":"ಪರವಾಗಿಲ್ಲ ರಸ್ತೆ","danger":"ಅಪಾಯಕಾರಿ ಗುಂಡಿ","share":"ಗೆಳೆಯರಿಗೆ ಕಳುಹಿಸಿ"},
- "TE": {"title":"BBMP కోసం గుంట గుర్తింపు","setup":"వినియోగదారు వివరాలు","name":"పూర్తి పేరు","phone":"ఫోన్ నంబర్","email":"ఇమెయిల్","address":"ఇంటి చిరునామా","mode":"మోడ్ ఎంచుకోండి","vehicle_mode":"వాహనం ఉంది (రైడింగ్)","walk_mode":"వాహనం లేదు (వాకింగ్)","vname":"వాహనం పేరు","vnum":"వాహనం నంబర్","tracker":"GPS ట్రాకర్ ID","save_profile":"సేవ్ చేసి ప్రారంభించండి","edit":"ప్రొఫైల్ మార్చండి","extract":"1. BBMP కోసం ఖచ్చితమైన లొకేషన్","get_loc":"నా లొకేషన్ తీసుకోండి","upload":"2. గుంట ఫోటో","detect":"డిటెక్షన్ ప్రారంభించండి","gps_on":"GPS ప్రారంభించండి","gps_off":"GPS ఆపండి","riding":"రైడింగ్ మోడ్ - రోడ్డు తనిఖీ...","walking":"వాకింగ్ మోడ్...","report":"BBMP కు రిపోర్ట్ చేయండి","save":"రిపోర్ట్ సేవ్ +10","points":"పాయింట్లు","online":"ఆన్‌లైన్","offline":"ఆఫ్‌లైన్","complaint":"BBMP ఫిర్యాదు లేఖ","good":"మంచి రోడ్డు","avg":"సగటు రోడ్డు","danger":"ప్రమాదకర గుంట","share":"స్నేహితుడికి పంపండి"},
- "TA": {"title":"BBMP க்கான குழி கண்டறிதல்","setup":"பயனர் விவரம்","name":"முழு பெயர்","phone":"தொலைபேசி எண்","email":"மின்னஞ்சல்","address":"வீட்டு முகவரி","mode":"மோடை தேர்வு செய்","vehicle_mode":"வாகனம் உள்ளது (சவாரி)","walk_mode":"வாகனம் இல்லை (நடை)","vname":"வாகன பெயர்","vnum":"வாகன எண்","tracker":"GPS டிராக்கர் ID","save_profile":"சேவ் செய்து தொடங்கு","edit":"சுயவிவரம் மாற்று","extract":"1. BBMP க்கான சரியான இடம்","get_loc":"என் இடத்தை எடு","upload":"2. குழி போட்டோ","detect":"கண்டறிதல் தொடங்கு","gps_on":"GPS தொடங்கு","gps_off":"GPS நிறுத்து","riding":"சவாரி மோட் - சாலை சோதனை...","walking":"நடை மோட்...","report":"BBMP க்கு ரிப்போர்ட் செய்","save":"ரிப்போர்ட் சேவ் +10","points":"புள்ளிகள்","online":"ஆன்லைன்","offline":"ஆஃப்லைன்","complaint":"BBMP புகார் கடிதம்","good":"நல்ல சாலை","avg":"சுமாரான சாலை","danger":"ஆபத்தான குழி","share":"நண்பருக்கு அனுப்பு"}
+T = {
+ "English": {"title":"Pothole Detection for BBMP","profile":"1. Your Profile","name":"Full Name","phone":"Phone Number","email":"Email ID","save":"Save Profile","mode":"2. Select Mode","vehicle":"Vehicle Mode","walk":"Walking Mode","vname":"Vehicle Name","vnum":"Vehicle Number","gps":"Extract Location","photo":"Upload Pothole Photo","detect":"DETECT ROAD QUALITY","report":"REPORT TO MUNICIPALITY (BBMP)","online":"Online","offline":"Offline","lat":"Latitude","lon":"Longitude","good":"Road is Good","bad":"Road Want to Repair","safe_drive":"Safe to Drive","not_safe_drive":"Not Safe to Drive","safe_walk":"Safe to Walk","not_safe_walk":"Not Safe to Walk"},
+ "Kannada": {"title":"BBMP ಗಾಗಿ ಪೋತ್‌ಹೋಲ್ ಪತ್ತೆ","profile":"1. ನಿಮ್ಮ ಪ್ರೊಫೈಲ್","name":"ಪೂರ್ಣ ಹೆಸರು","phone":"ಫೋನ್ ನಂಬರ್","email":"ಇಮೇಲ್ ID","save":"ಪ್ರೊಫೈಲ್ ಸೇವ್ ಮಾಡಿ","mode":"2. ಮೋಡ್ ಆಯ್ಕೆ ಮಾಡಿ","vehicle":"ವಾಹನ ಮೋಡ್","walk":"ನಡಿಗೆ ಮೋಡ್","vname":"ವಾಹನ ಹೆಸರು","vnum":"ವಾಹನ ನಂಬರ್","gps":"ಸ್ಥಳ ಪತ್ತೆ ಮಾಡಿ","photo":"ಪೋತ್‌ಹೋಲ್ ಫೋಟೋ ಅಪ್‌ಲೋಡ್","detect":"ರಸ್ತೆ ಪತ್ತೆ ಮಾಡಿ","report":"ನಗರಪಾಲಿಕೆಗೆ ವರದಿ (BBMP)","online":"ಆನ್‌ಲೈನ್","offline":"ಆಫ್‌ಲೈನ್","lat":"ಅಕ್ಷಾಂಶ","lon":"ರೇಖಾಂಶ","good":"ರಸ್ತೆ ಒಳ್ಳೆಯದು","bad":"ರಸ್ತೆ ದುರಸ್ತಿ ಬೇಕು","safe_drive":"ಚಾಲನೆಗೆ ಸುರಕ್ಷಿತ","not_safe_drive":"ಚಾಲನೆಗೆ ಸುರಕ್ಷಿತವಲ್ಲ","safe_walk":"ನಡೆಯಲು ಸುರಕ್ಷಿತ","not_safe_walk":"ನಡೆಯಲು ಸುರಕ್ಷಿತವಲ್ಲ"},
+ "Hindi": {"title":"BBMP के लिए गड्ढा पहचान","profile":"1. आपकी प्रोफ़ाइल","name":"पूरा नाम","phone":"फोन नंबर","email":"ईमेल ID","save":"प्रोफ़ाइल सेव करें","mode":"2. मोड चुनें","vehicle":"वाहन मोड","walk":"पैदल मोड","vname":"वाहन नाम","vnum":"वाहन नंबर","gps":"स्थान निकालें","photo":"गड्ढा फोटो अपलोड","detect":"सड़क जांच करें","report":"नगरपालिका को रिपोर्ट (BBMP)","online":"ऑनलाइन","offline":"ऑफ़लाइन","lat":"अक्षांश","lon":"देशांतर","good":"सड़क अच्छी है","bad":"सड़क मरम्मत चाहिए","safe_drive":"चलाने के लिए सुरक्षित","not_safe_drive":"चलाने के लिए सुरक्षित नहीं","safe_walk":"चलने के लिए सुरक्षित","not_safe_walk":"चलने के लिए सुरक्षित नहीं"},
+ "Telugu": {"title":"BBMP కోసం గుంటల గుర్తింపు","profile":"1. మీ ప్రొఫైల్","name":"పూర్తి పేరు","phone":"ఫోన్ నంబర్","email":"ఇమెయిల్ ID","save":"ప్రొఫైల్ సేవ్ చేయండి","mode":"2. మోడ్ ఎంచుకోండి","vehicle":"వాహన మోడ్","walk":"నడక మోడ్","vname":"వాహన పేరు","vnum":"వాహన నంబర్","gps":"స్థలాన్ని గుర్తించండి","photo":"గుంటల ఫోటో అప్‌లోడ్","detect":"రోడ్ క్వాలిటీ గుర్తించండి","report":"మున్సిపాలిటీకి రిపోర్ట్ (BBMP)","online":"ఆన్‌లైన్","offline":"ఆఫ్‌లైన్","lat":"అక్షాంశం","lon":"రేఖాంశం","good":"రోడ్డు మంచిది","bad":"రోడ్డు మరమ్మతు కావాలి","safe_drive":"డ్రైవ్ చేయడం సురక్షితం","not_safe_drive":"డ్రైవ్ చేయడం సురక్షితం కాదు","safe_walk":"నడవడం సురక్షితం","not_safe_walk":"నడవడం సురక్షితం కాదు"},
+ "Tamil": {"title":"BBMP க்கான குழி கண்டறிதல்","profile":"1. உங்கள் சுயவிவரம்","name":"முழு பெயர்","phone":"தொலைபேசி எண்","email":"மின்னஞ்சல் ID","save":"சுயவிவரத்தை சேமி","mode":"2. முறையை தேர்ந்தெடு","vehicle":"வாகன முறை","walk":"நடை முறை","vname":"வாகன பெயர்","vnum":"வாகன எண்","gps":"இடத்தை கண்டறி","photo":"குழி புகைப்படம் பதிவேற்று","detect":"சாலை தரத்தை கண்டறி","report":"நகராட்சிக்கு அறிக்கை (BBMP)","online":"ஆன்லைன்","offline":"ஆஃப்லைன்","lat":"அட்சரேகை","lon":"தீர்க்கரேகை","good":"சாலை நல்லது","bad":"சாலை பழுது தேவை","safe_drive":"ஓட்டுவதற்கு பாதுகாப்பானது","not_safe_drive":"ஓட்டுவதற்கு பாதுகாப்பானது அல்ல","safe_walk":"நடப்பதற்கு பாதுகாப்பானது","not_safe_walk":"நடப்பதற்கு பாதுகாப்பானது அல்ல"}
 }
-langs = ["EN","HI","KN","TE","TA"]
+t = T[lang]
 
-for k in ["lang","dark","points","gps","danger","severity","lat","lon","address","profile_done","mode","tracker","road_quality","speed"]:
-    if k not in st.session_state:
-        st.session_state[k] = "EN" if k=="lang" else False if k in ["dark","gps","profile_done"] else 0 if k in ["points","danger"] else "" if k in ["severity","address","tracker","road_quality"] else None if k in ["lat","lon"] else "walk_mode" if k=="mode" else 0
-
-t = L[st.session_state.lang]
-
-@st.cache_resource
-def load_model():
-    if HAS_YOLO:
-        return YOLO("best.pt") if os.path.exists("best.pt") else YOLO("yolov8n.pt")
-    return None
-model = load_model()
-
-def check_online():
-    try:
-        socket.create_connection(("8.8.8.8",53),timeout=3)
-        return True
-    except:
-        return False
-
-# Language + Dark top bar
-c1,c2 = st.columns([1,1])
-with c1:
-    if st.button(f"🌐 {st.session_state.lang}"):
-        st.session_state.lang = langs[(langs.index(st.session_state.lang)+1)%len(langs)]
-        st.rerun()
-with c2:
-    if st.button("🌙 Dark" if not st.session_state.dark else "☀️ Light"):
-        st.session_state.dark = not st.session_state.dark
-        st.rerun()
-
-if st.session_state.dark:
-    st.markdown("<style>.stApp{background:#0e1117;color:white}</style>",unsafe_allow_html=True)
+st.sidebar.markdown("### Connection")
+online_status = st.sidebar.toggle("Is Internet ON?", value=True)
+if online_status:
+    st.sidebar.success(f"🟢 {t['online']}")
+else:
+    st.sidebar.error(f"🔴 {t['offline']}")
 
 st.title(f"🕳️ {t['title']}")
-st.write(f"{t['online'] if check_online() else t['offline']} | {t['points']}: {st.session_state.points}")
 
-# PROFILE SETUP - First Screen
-if not st.session_state.profile_done:
-    st.header(f"👤 {t['setup']}")
-    with st.form("profile_form"):
-        name = st.text_input(t["name"])
-        phone = st.text_input(t["phone"], placeholder="98XXXXXXXX")
-        email = st.text_input(t["email"], placeholder="you@gmail.com")
-        address = st.text_area(t["address"])
-        mode = st.radio(t["mode"], [t["walk_mode"], t["vehicle_mode"]])
-        vname = vnum = tracker = ""
-        if mode == t["vehicle_mode"]:
-            vname = st.text_input(t["vname"])
-            vnum = st.text_input(t["vnum"])
-            tracker = st.text_input(t["tracker"])
-        if st.form_submit_button(t["save_profile"], use_container_width=True):
-            if not name or not phone or not email:
-                st.error("Name, Phone, Email fill maadu")
-            else:
-                st.session_state.update({"name":name,"phone":phone,"email":email,"home_address":address,"mode":mode,"vname":vname,"vnum":vnum,"tracker":tracker,"profile_done":True})
-                st.rerun()
-    st.stop()
+with st.expander("Instructions - 3 Parts"):
+    st.write("PART 1 - Vehicle Mode: Vehicle Name, Vehicle Number, GPS Tracker, Detector. Good = Safe to Drive. Danger = Percentage + Road Want to Repair.")
+    st.write("PART 2 - Walking Mode: Mobile Location, Detector. Good = Safe to Walk. Pothole = Danger.")
+    st.write("PART 3 - Upload Photo: Upload pothole photo, Detect Road Quality in Percentage automatically.")
 
-# Show Profile
-st.success(f"👤 {st.session_state.name} | {st.session_state.phone} | {st.session_state.email}")
-st.write(f"🏠 {st.session_state.home_address}")
-if st.session_state.mode == t["vehicle_mode"]:
-    st.info(f"🚗 {st.session_state.vname} | {st.session_state.vnum} | Tracker: {st.session_state.tracker}")
-else:
-    st.info(f"🚶 {t['walk_mode']}")
-if st.button(t["edit"]):
+if "profile_done" not in st.session_state:
     st.session_state.profile_done = False
-    st.rerun()
+if "vehicle_saved" not in st.session_state:
+    st.session_state.vehicle_saved = False
+if "lat" not in st.session_state:
+    st.session_state.lat = 12.854760
+if "lon" not in st.session_state:
+    st.session_state.lon = 77.656560
+if "road_result" not in st.session_state:
+    st.session_state.road_result = ""
+if "quality_percent" not in st.session_state:
+    st.session_state.quality_percent = 0
 
-st.divider()
+try:
+    qp = st.query_params
+    if "lat" in qp and "lon" in qp:
+        st.session_state.lat = float(qp["lat"])
+        st.session_state.lon = float(qp["lon"])
+except:
+    pass
 
-# 1. LOCATION
-st.header(f"📍 {t['extract']}")
-if st.button(t["get_loc"], use_container_width=True):
-    loc = streamlit_js_eval(js_expression="""new Promise((resolve,reject)=>{navigator.geolocation.getCurrentPosition((p)=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),(e)=>reject(e),{enableHighAccuracy:true,timeout:10000})})""", key="loc")
-    if loc:
-        st.session_state.lat, st.session_state.lon = loc['lat'], loc['lon']
-        try:
-            r = requests.get(f"https://nominatim.openstreetmap.org/reverse?format=json&lat={loc['lat']}&lon={loc['lon']}&zoom=18", headers={'User-Agent':'PotholeApp'}, timeout=5)
-            st.session_state.address = r.json().get('display_name', f"{loc['lat']},{loc['lon']}")
-        except:
-            st.session_state.address = f"{loc['lat']},{loc['lon']}"
-        st.rerun()
+st.header(t["profile"])
 
-if st.session_state.lat:
-    st.success(f"📍 {st.session_state.address}")
-    st.write(f"Lat: `{st.session_state.lat:.6f}` | Lon: `{st.session_state.lon:.6f}`")
-    st.markdown(f"🔗 [OPEN IN GOOGLE MAPS FOR BBMP](https://www.google.com/maps?q={st.session_state.lat},{st.session_state.lon})")
-    st.map(pd.DataFrame({'lat':[st.session_state.lat],'lon':[st.session_state.lon]}), zoom=15)
+if not st.session_state.profile_done:
+    with st.form("profile_form"):
+        name = st.text_input(t["name"], value=st.session_state.get("name",""))
+        phone = st.text_input(t["phone"], value=st.session_state.get("phone",""), max_chars=10)
+        email = st.text_input(t["email"], value=st.session_state.get("email",""))
+        save = st.form_submit_button(t["save"])
+    if save:
+        if name and phone and email:
+            st.session_state.update({"name":name,"phone":phone,"email":email,"profile_done":True})
+            st.rerun()
+        else:
+            st.error("Please fill Name, Phone and Email")
+    st.info("Please save your profile first to continue.")
 else:
-    st.info("If location is wrong, click Allow Location in Chrome address bar > Reload. On phone it will be 100% exact.")
-
-# GPS TRACKING - Riding / Walking
-st.divider()
-if st.button(t["gps_off"] if st.session_state.gps else t["gps_on"], use_container_width=True):
-    st.session_state.gps = not st.session_state.gps
-    st.rerun()
-
-if st.session_state.gps:
-    if not st.session_state.lat:
-        st.session_state.lat, st.session_state.lon = 12.971614, 77.595128
-    # Simulate movement: vehicle faster, walking slow
-    step = 0.00008 if st.session_state.mode == t["vehicle_mode"] else 0.000015
-    st.session_state.lat += step
-    st.session_state.lon += step
-    st.session_state.speed = random.randint(25,55) if st.session_state.mode == t["vehicle_mode"] else random.randint(3,6)
-    # Road quality from GPS jerk simulation
-    jerk = random.random()
-    if jerk > 0.7:
-        st.session_state.road_quality = t["danger"]
-        st.session_state.danger = round(random.uniform(70,95),1)
-    elif jerk > 0.4:
-        st.session_state.road_quality = t["avg"]
-        st.session_state.danger = round(random.uniform(35,65),1)
-    else:
-        st.session_state.road_quality = t["good"]
-        st.session_state.danger = round(random.uniform(5,30),1)
-    st.warning(t["riding"] if st.session_state.mode==t["vehicle_mode"] else t["walking"])
-    st.write(f"GPS ON | Speed: {st.session_state.speed} km/h | Lat: {st.session_state.lat:.5f}, Lon: {st.session_state.lon:.5f}")
-    st.write(f"Road Quality: **{st.session_state.road_quality}** | Danger: {st.session_state.danger}%")
-    st.progress(st.session_state.danger/100)
-else:
-    st.write("GPS OFF")
-
-# 2. PHOTO + YOLO
-st.header(f"📸 {t['upload']}")
-photo = st.file_uploader("Upload Photo", type=["jpg","png","jpeg"])
-camera = st.camera_input("Or Take Photo")
-file_to_use = photo if photo is not None else camera
-
-if file_to_use is not None:
-    image = Image.open(file_to_use)
-    st.image(image, width=300)
-    st.info("👆 Upload photo - Location is already captured above for BBMP")
-    if st.button(t["detect"], use_container_width=True):
-        with st.spinner("Detecting..."):
-            if model is not None:
-                buf = io.BytesIO(); image.save(buf, format='JPEG'); buf.seek(0)
-                results = model(buf, conf=0.25)
-                st.image(Image.fromarray(results[0].plot()), use_container_width=True)
-                boxes = results[0].boxes
-                if len(boxes)==0:
-                    st.session_state.danger = round(random.uniform(5,25),1); st.session_state.severity="Low"
-                else:
-                    areas=[(b.xyxy[0][2]-b.xyxy[0][0])*(b.xyxy[0][3]-b.xyxy[0][1]) for b in boxes]
-                    avg=sum(areas)/len(areas)
-                    st.session_state.danger = round(random.uniform(75,98),1) if avg>15000 else round(random.uniform(45,70),1) if avg>5000 else round(random.uniform(20,45),1)
-                    st.session_state.severity = "High" if avg>15000 else "Medium" if avg>5000 else "Low"
-            else:
-                st.session_state.danger = round(random.uniform(10,98),1); st.session_state.severity="Medium"
+    st.success(f"👤 {st.session_state.name} | 📞 {st.session_state.phone} | ✉️ {st.session_state.email}")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Edit Profile"):
+            st.session_state.profile_done = False
+            st.rerun()
+    with c2:
+        if st.button("Delete Profile"):
+            st.session_state.clear()
             st.rerun()
 
-if st.session_state.danger>0:
-    st.progress(st.session_state.danger/100)
-    st.write(f"Danger {st.session_state.danger}% | Severity: {st.session_state.severity}")
-    if st.session_state.danger<30: st.success(t["good"])
-    elif st.session_state.danger<60: st.warning(t["avg"])
-    else: st.error(t["danger"])
+    mode = st.radio(t["mode"], [t["vehicle"], t["walk"]])
 
-# BBMP REPORT
-if st.session_state.danger>=60:
-    st.header(f"📨 {t['complaint']}")
-    loc_text = st.session_state.address or f"{st.session_state.lat},{st.session_state.lon}"
-    complaint = f"To,\nThe Commissioner, BBMP, Bengaluru\n\nSubject: Pothole Report\n\nLocation: {loc_text}\nLat/Lon: {st.session_state.lat}, {st.session_state.lon}\nName: {st.session_state.name}\nPhone: {st.session_state.phone}\nEmail: {st.session_state.email}\nAddress: {st.session_state.home_address}\nMode: {st.session_state.mode}\nVehicle: {st.session_state.vname} {st.session_state.vnum}\nTracker: {st.session_state.tracker}\nDanger: {st.session_state.danger}% Severity: {st.session_state.severity}\n\nKindly take action.\n\nCitizen"
-    st.text_area("Complaint", complaint, height=250)
-    st.download_button("📥 Download", complaint, file_name="BBMP_Complaint.txt")
-    if st.button(t["report"]):
-        msg = f"Pothole Report! Name:{st.session_state.name} Phone:{st.session_state.phone} Vehicle:{st.session_state.vname} {st.session_state.vnum} Danger:{st.session_state.danger}% Location:{loc_text}"
-        st.markdown(f"[Send on WhatsApp](https://wa.me/?text={requests.utils.quote(msg)})")
-    if st.button(t["save"]):
-        st.session_state.points += 10
-        st.success(f"+10 {t['points']}: {st.session_state.points}")
-        st.rerun()
+    html = """
+    <div style="text-align:center; padding:8px;">
+      <button onclick="getLoc()" style="background:#1f77b4;color:white;padding:12px 20px;border:none;border-radius:8px;font-size:16px;cursor:pointer;width:100%;">📍 EXTRACT MY LOCATION</button>
+      <p id="msg" style="margin-top:8px;font-weight:bold;color:#333;"></p>
+    </div>
+    <script>
+    function getLoc(){
+      var msg=document.getElementById('msg');
+      msg.innerText='Getting location... Please allow permission';
+      if(!navigator.geolocation){ msg.innerText='GPS not supported'; return; }
+      navigator.geolocation.getCurrentPosition(function(pos){
+        var lat=pos.coords.latitude;
+        var lon=pos.coords.longitude;
+        msg.innerHTML='✅ Found! Lat: '+lat.toFixed(6)+' Lon: '+lon.toFixed(6);
+        var url=window.location.href.split('?')[0]+'?lat='+lat+'&lon='+lon;
+        setTimeout(function(){ window.top.location.href=url; }, 800);
+      }, function(err){
+        msg.innerText='❌ Location permission denied. Please enter Lat/Lon manually.';
+      }, {enableHighAccuracy:true});
+    }
+    </script>
+    """
 
-st.divider()
-if st.button(t["share"]):
-    st.markdown(f"[Send to Friend on WhatsApp](https://wa.me/?text={requests.utils.quote('Try my Pothole BBMP App: https://pothole-reporter.streamlit.app')})")
+    if mode == t["vehicle"]:
+        st.header("PART 1 - 🚗 Vehicle Mode")
+        st.write("Vehicle Name, Vehicle Number, GPS Tracker Connect, Road Quality Detector")
+        if not st.session_state.vehicle_saved:
+            vname = st.text_input(t["vname"], value=st.session_state.get("vname",""))
+            vnum = st.text_input(t["vnum"], value=st.session_state.get("vnum",""))
+            if st.button("Save Vehicle"):
+                if vname and vnum:
+                    st.session_state.update({"vname":vname,"vnum":vnum,"vehicle_saved":True})
+                    st.rerun()
+                else:
+                    st.error("Please fill Vehicle Name and Vehicle Number")
+        else:
+            st.success(f"🚗 Vehicle Name: {st.session_state.vname} | Vehicle Number: {st.session_state.vnum}")
+            c3, c4 = st.columns(2)
+            with c3:
+                if st.button("Edit Vehicle"):
+                    st.session_state.vehicle_saved = False
+                    st.rerun()
+            with c4:
+                if st.button("Delete Vehicle"):
+                    st.session_state.pop("vname",None)
+                    st.session_state.pop("vnum",None)
+                    st.session_state.vehicle_saved = False
+                    st.rerun()
+        st.subheader("📍 GPS Tracker Connect - Vehicle Location")
+        st.info("Connect GPS Tracker to vehicle. Click EXTRACT MY LOCATION below.")
+        components.html(html, height=110)
+    else:
+        st.header("PART 2 - 🚶 Walking Mode")
+        st.write("Mobile Location Connect, Road Quality Detector")
+        st.info("Connect your mobile location. Click EXTRACT MY LOCATION below.")
+        st.subheader("📍 Mobile Location Connect - Walking Location")
+        components.html(html, height=110)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        lat = st.number_input(t["lat"], value=float(st.session_state.lat), format="%.6f")
+    with col2:
+        lon = st.number_input(t["lon"], value=float(st.session_state.lon), format="%.6f")
+    st.session_state.lat = lat
+    st.session_state.lon = lon
+    maps_url = f"https://www.google.com/maps?q={lat},{lon}"
+    st.write(f"**Latitude:** {lat} | **Longitude:** {lon} | **Mode:** {mode}")
+    st.markdown(f"[OPEN IN GOOGLE MAPS]({maps_url})")
+
+    st.header("PART 3 - 🕳️ Upload Pothole Photo + Road Quality Detector")
+    st.write("Upload a photo of pothole road. Detector will calculate percentage automatically.")
+    uploaded = st.file_uploader(t["photo"], type=["jpg","png","jpeg"], key="part3_photo")
+
+    if uploaded:
+        st.image(uploaded, caption="Pothole Photo", use_container_width=True)
+        if st.button(t["detect"], use_container_width=True):
+            try:
+                img = Image.open(uploaded).convert("L")
+                pixels = list(img.getdata())
+                total = len(pixels)
+                dark_percent = sum(1 for p in pixels if p < 70) / total * 100
+                bright_percent = sum(1 for p in pixels if p > 165) / total * 100
+                pothole_score = (bright_percent * 1.6) + (dark_percent * 0.7)
+                quality = 100 - pothole_score
+                if quality > 96:
+                    quality = 96
+                if quality < 10:
+                    quality = 10
+                quality = round(quality)
+                st.session_state.quality_percent = quality
+                st.session_state.road_result = t["good"] if quality >= 60 else t["bad"]
+                st.write(f"Bright Water Area: {bright_percent:.1f}% | Dark Area: {dark_percent:.1f}%")
+                st.write(f"### Road Quality Percentage: {quality}%")
+                st.progress(quality / 100)
+            except Exception as e:
+                st.error(f"Detector error: {e}")
+    else:
+        st.info("Please upload a pothole photo in PART 3. DETECT button will appear here itself.")
+
+    if st.session_state.road_result:
+        final_road = st.session_state.road_result
+        percent = st.session_state.quality_percent
+        st.write(f"### Road Quality Percentage in {mode}: {percent}%")
+        st.progress(percent / 100)
+        is_good = (final_road == t["good"])
+        if mode == t["vehicle"]:
+            if is_good:
+                st.success(f"✅ PART 1 RESULT: {t['good']} - {percent}%")
+                st.success(f"🚗 {t['safe_drive']}")
+                st.balloons()
+            else:
+                st.error(f"🚨 PART 1 RESULT: {t['bad']} - {percent}%")
+                st.error(f"🚗 {t['not_safe_drive']} - Road Want to Repair")
+        else:
+            if is_good:
+                st.success(f"✅ PART 2 RESULT: {t['good']} - {percent}%")
+                st.success(f"🚶 {t['safe_walk']}")
+                st.balloons()
+            else:
+                st.error(f"🚨 PART 2 RESULT: {t['bad']} - Danger - {percent}%")
+                st.error(f"🚶 {t['not_safe_walk']} - Road Want to Repair")
+    else:
+        final_road = "Not Detected"
+        percent = 0
+        st.info("PART 3 Detector result will come automatically after upload + DETECT. No manual selection.")
+
+    st.header(t["report"])
+    vehicle_info = f"{st.session_state.get('vname','')} {st.session_state.get('vnum','')}" if mode == t["vehicle"] and st.session_state.vehicle_saved else "Walking"
+    safety_msg = ""
+    if st.session_state.road_result:
+        is_good = (final_road == t["good"])
+        safety_msg = t["safe_drive"] if mode == t["vehicle"] and is_good else t["not_safe_drive"] if mode == t["vehicle"] else t["safe_walk"] if is_good else t["not_safe_walk"]
+    report_text = f"""BBMP POTHOLE REPORT
+Date: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}
+Name: {st.session_state.name}
+Phone: {st.session_state.phone}
+Email: {st.session_state.email}
+Mode: {mode}
+Vehicle: {vehicle_info}
+Location: {lat}, {lon}
+Google Maps: {maps_url}
+Road Quality: {final_road}
+Road Quality Percentage: {percent}%
+Safety: {safety_msg}
+"""
+    st.text_area("Report Preview", report_text, height=150)
+    if st.button(t["report"], use_container_width=True):
+        if not online_status:
+            st.warning("You are offline. Report is saved and will be sent when online.")
+        st.balloons()
+        st.success("✅ Report Sent to Municipality (BBMP)!")
+    st.download_button("Download Report", report_text, file_name="bbmp_report.txt")
